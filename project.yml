@@ -1,0 +1,38 @@
+# Optional: generate an Xcode project with `xcodegen generate`
+# (brew install xcodegen). The build.sh script does NOT need this.
+name: StopYouTube
+options:
+  bundleIdPrefix: com.gaurav
+  deploymentTarget:
+    macOS: "14.0"
+
+targets:
+  StopYouTube:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      - Shared
+    info:
+      path: App/Info.plist
+      properties:
+        LSUIElement: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gaurav.stopyoutube
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - target: stopyoutube-helperd
+    # Copy the daemon binary into Resources so the app can install it.
+    buildRules: []
+
+  stopyoutube-helperd:
+    type: tool
+    platform: macOS
+    sources:
+      - Daemon
+      - Shared
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
