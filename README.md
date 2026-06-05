@@ -19,6 +19,18 @@ and the only way back in is to *write your way out*.
 
 ---
 
+<!--
+📸 SCREENSHOTS — add images here to make the repo pop, then uncomment this block:
+
+<div align="center">
+  <img src="docs/menubar.png" width="320" alt="Menu bar timer" />
+  <img src="docs/reason-gate.png" width="420" alt="The escalating reason gate" />
+</div>
+
+Capture them from the running app (⌘⇧4 then Space to grab a single window),
+save into a `docs/` folder, and `git add docs/*.png`.
+-->
+
 ## 😵‍💫 The problem
 
 You open YouTube for *one* tutorial. Ninety minutes later you know how octopuses sleep, why
