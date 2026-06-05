@@ -1,86 +1,140 @@
-# StopYouTube
+<div align="center">
 
-A macOS menu-bar app that limits YouTube watching. During a configurable daily window
-(default **1:00 PM – 8:00 PM IST**) it tracks how long YouTube is your active browser tab.
-Once you've watched **30 minutes**, it blocks `youtube.com` in **every** browser for the rest
-of the window. The counter resets each day.
+# 🛑 StopYouTube
 
-To get back in early you must pass an **escalating friction gate**: type a long written reason
-(starts at 300 characters, grows by 150 each time) to earn another 30 minutes, with a growing
-cooldown between requests. Every reason is logged.
+### Your willpower called in sick. This is its backup.
 
-Blocking is enforced by a small **root daemon** that owns `/etc/hosts`, re-applies the block
-within ~2 seconds if you tamper with the file, and sets the immutable (`chflags`) lock while
-blocked.
+**A macOS menu-bar app that lets you watch *some* YouTube — then locks the door.**
 
-## Build
+Set your hours. Set your daily limit. When you blow past it, YouTube goes dark in **every browser** —
+and the only way back in is to *write your way out*.
 
-No Xcode project or extra tooling needed:
+![Platform](https://img.shields.io/badge/platform-macOS%2014%2B-black?logo=apple)
+![Language](https://img.shields.io/badge/Swift-5-orange?logo=swift)
+![UI](https://img.shields.io/badge/SwiftUI-MenuBarExtra-blue)
+![Build](https://img.shields.io/badge/build-swiftc%20·%20no%20Xcode%20needed-success)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+</div>
+
+---
+
+## 😵‍💫 The problem
+
+You open YouTube for *one* tutorial. Ninety minutes later you know how octopuses sleep, why
+planes don't have parachutes, and which knife is best for cutting tomatoes. Browser blockers? You
+disable them in two clicks without even thinking.
+
+**StopYouTube fixes that** — not by being mean, but by being *annoying at exactly the right moment.*
+
+## ✨ How it works
+
+> ⏱️ **You get a window + a budget.** e.g. *1:00 PM – 8:00 PM, 30 minutes a day.*
+>
+> 📺 **It watches what you watch.** A tiny menu-bar timer counts only the minutes YouTube is your
+> active tab — across Safari, Chrome, Brave, Edge, Arc, and more.
+>
+> 🔒 **Hit the limit → the door locks.** `youtube.com` stops resolving in *every* browser (IPv4 **and**
+> IPv6). No "pause," no "just 5 more minutes."
+>
+> ✍️ **Want back in? Earn it.** Type a **300-character** honest reason for why you need it. Pass, and
+> you get 30 more minutes. Ask again? Now it's **450 characters.** Then **600.** Plus a cooldown.
+> The friction grows until "eh, never mind" wins.
+>
+> 🩹 **Tried to cheat?** A root daemon owns `/etc/hosts`, re-applies the block within ~2 seconds of any
+> tampering, and locks the file. Editing it back is a fight you'll lose.
+
+## 🧠 The clever bit: the escalating "reason gate"
+
+Most blockers have an off switch. This one has a **toll booth that gets more expensive every time.**
+
+| Request | Reason required | Reward |
+|:------:|:---------------:|:------:|
+| 1st    | 300 characters  | +30 min |
+| 2nd    | 450 characters  | +30 min (after cooldown) |
+| 3rd    | 600 characters  | +30 min (longer cooldown) |
+| …      | +150 each time  | … |
+
+By the third paragraph explaining why you *absolutely must* watch one more video, you've usually
+talked yourself out of it. Every reason is saved to a log — a little mirror for your future self.
+
+## 🚀 Try it in 60 seconds
 
 ```bash
+git clone https://github.com/devggaurav/Restrict-Youtube-Usage-on-Mac.git
+cd Restrict-Youtube-Usage-on-Mac
 ./build.sh
 open build/StopYouTube.app
 ```
 
-(Prefer Xcode? `brew install xcodegen && xcodegen generate` uses the included `project.yml`.)
+No Xcode project, no dependencies — just `swiftc`. (Prefer Xcode? `brew install xcodegen && xcodegen generate`.)
 
-## First launch
+**On first launch:**
+1. 🧭 A timer icon appears in your menu bar (no Dock clutter).
+2. 🔑 You're asked **once** for your admin password — this installs the auto-healing daemon.
+3. ✅ macOS asks to let StopYouTube read your browser's tab URL → **Allow** it
+   (*System Settings → Privacy & Security → Automation*). That's how it counts your minutes.
 
-1. A menu-bar icon appears (no Dock icon).
-2. You're prompted **once** for your admin password — this installs the enforcement daemon to
-   `/usr/local/libexec` and `/Library/LaunchDaemons`.
-3. The first time it reads a browser's tab URL, macOS asks permission under **System Settings →
-   Privacy & Security → Automation** — allow StopYouTube to control your browser(s).
+Then open the menu → **Settings…** to set your window, daily limit, and *Launch at login*. Done. 🎉
 
-## Settings
+> 💡 **Want to see it bite immediately?** Set the window to *now* and the limit to **1 minute**, watch
+> YouTube for a bit, then open a fresh tab. 🚫
 
-Open via the menu's **Settings…**: enable/disable, set the window start/end (in IST), the limit
-in minutes, and launch-at-login.
+## 🧩 What's under the hood
 
-## Quick test
+```
+┌──────────────────────────────┐        state.json        ┌───────────────────────────┐
+│  StopYouTube.app  (you)       │  ───────────────────────▶ │  helper daemon  (root)     │
+│  • polls active-tab URL       │   "block: true/false"     │  • owns /etc/hosts         │
+│  • counts watch time (IST)    │                           │  • auto-heals every ~2s    │
+│  • runs the escalating gate   │                           │  • sets the immutable lock │
+│  • SwiftUI menu bar + settings│                           │  • flushes DNS             │
+└──────────────────────────────┘                           └───────────────────────────┘
+```
 
-1. Settings → set the window to span *now* and the limit to **1 minute**.
-2. Keep a YouTube tab in the foreground ~1 min → the menu shows watch time climbing; at the limit
-   YouTube stops loading in all browsers (`cat /etc/hosts` shows the `STOPYOUTUBE` block).
-3. **Auto-heal:** `sudo chflags nouchg /etc/hosts && sudo sed -i '' '/STOPYOUTUBE START/,/STOPYOUTUBE END/d' /etc/hosts`
-   → within ~2s the daemon re-adds it. `ls -lO /etc/hosts` shows the `uchg` flag.
-4. **Gate:** menu → *Request more time* → type ≥300 chars → 30 min granted; request again and the
-   requirement is 450 chars with a cooldown. Reasons are logged to
-   `~/Library/Application Support/StopYouTube/reasons.log`.
-5. Restore the real window (13:00–20:00) and 30-min limit.
+- **App** (`App/`) — the brain & UI: detection, timing, the gate, SwiftUI menu/settings/gate windows.
+- **Daemon** (`Daemon/`) — a tiny root enforcer that makes the block stick.
+- **Shared** (`Shared/`) — the block payload + the state contract, compiled into both.
 
-## Supported browsers
+All scheduling is computed in **IST (Asia/Kolkata)** regardless of your Mac's timezone.
 
-Safari, Chrome, Brave, Edge, Arc, Chromium, Vivaldi, Opera. The block itself (`/etc/hosts`)
-applies system-wide, but watch-time *tracking* uses the active-tab URL, which Firefox doesn't
-expose to AppleScript.
+## 🌐 Supported browsers
 
-## Uninstall
+**Safari · Chrome · Brave · Edge · Arc · Chromium · Vivaldi · Opera**
+
+The block itself is system-wide (it's DNS-level), so *everything* is blocked. Watch-time *tracking*
+reads the active-tab URL — which Firefox doesn't expose to AppleScript, so Firefox time isn't counted.
+
+## 🧹 Uninstall
 
 ```bash
 sudo ./uninstall.sh
 ```
 
-Stops and removes the daemon, unlocks and cleans `/etc/hosts`, flushes DNS.
+Stops the daemon, unlocks and cleans `/etc/hosts`, flushes DNS. Gone without a trace.
 
-## How it works
+## ⚖️ Honest limitations
 
-- **App (user)** — `App/`: a 5s timer polls the frontmost browser's active-tab URL
-  (`BrowserMonitor`), accumulates watch seconds within the IST window (`WatchState`, `AppConfig`,
-  `IST`), runs the escalating gate (`GateController`), and writes the desired block state to
-  `/usr/local/var/stopyoutube/state.json` (`DaemonClient`). `AppController` ties it together;
-  SwiftUI views provide the menu, settings, and gate window.
-- **Daemon (root)** — `Daemon/main.swift`: every 2s it reconciles `/etc/hosts` to the desired
-  state, auto-healing tampering and managing the immutable flag + DNS flush.
-- **Shared** — `Shared/`: `Paths` (locations, markers, block payload) and `BlockState` (the
-  Codable signal), compiled into both binaries.
+This is a **self-discipline tool, not parental-control software.** Be clear-eyed about it:
 
-## Limitations (by design)
+- 🟡 It counts a *foregrounded* YouTube tab, not literal video playback.
+- 🟡 Firefox watch-time isn't tracked (the block still applies to it).
+- 🟡 It blocks the whole `youtube.com` domain, not just `/watch` pages.
+- 🟡 On *your own* Mac, an admin who knows `launchctl` can ultimately unload the daemon. The goal is
+  to make quitting **deliberate and effortful** — not impossible. (Hardening path: move the
+  schedule/limit logic into the root daemon so the app can't be spoofed.)
 
-- Counts a *foregrounded* YouTube tab, not literal video playback (the URL-polling trade-off).
-- Firefox active-tab URL isn't readable via AppleScript → not tracked.
-- Blocks the whole `youtube.com` domain, not just video pages.
-- **Not parental-control grade.** On your own Mac, an admin who knows `launchctl` can unload the
-  daemon. The goal is strong friction for self-discipline, not an un-bypassable lock. The daemon
-  trusts the app's state signal; a hardening path is to move the schedule/limit logic into the
-  root daemon so root is the sole authority.
+## 🤝 Contributing
+
+Issues and PRs welcome — IPv6 edge cases, more browsers, a real app icon, or a Network-Extension
+enforcement mode would all be great additions.
+
+---
+
+<div align="center">
+
+**Built for anyone who has ever whispered "just one more video" at 2 AM.** 🌙
+
+⭐ Star it if it saved you an hour today.
+
+</div>
